@@ -60,6 +60,15 @@ rc() {
     return 1
   fi
 
+  local -a sort_entries
+  local file
+  # Sort by basename, with the full path breaking ties.
+  for file in "${matches[@]}"; do
+    sort_entries+=("${file:t}"$'\0'"${file}")
+  done
+  sort_entries=("${(@oi)sort_entries}")
+  matches=("${(@)sort_entries#*$'\0'}")
+
   if [[ ! -t 1 ]]; then
     print -r -l -- "${matches[@]}"
     return 0
@@ -71,7 +80,6 @@ rc() {
   fi
 
   local -a entries
-  local file
   for file in "${matches[@]}"; do
     entries+=("${file:t}  "$'\e[2m'"${file:h}"$'\e[0m'$'\t'"${file}")
   done
@@ -83,6 +91,7 @@ rc() {
       --height=70% \
       --delimiter=$'\t' \
       --with-nth=1 \
+      --no-sort \
       --select-1 \
       --exit-0 \
       --multi \
