@@ -39,8 +39,14 @@ rgf() {
 }
 
 rc() {
+  local print_path=0
+  if [[ ${1-} == --path ]]; then
+    print_path=1
+    shift
+  fi
+
   if (( $# != 1 )) || ! [[ $1 =~ '^[A-Za-z]+$' ]]; then
-    print -u2 -- 'usage: rc MASK (initials, e.g. paer or PAER)'
+    print -u2 -- 'usage: rc [--path] MASK (initials, e.g. paer or PAER)'
     return 2
   fi
   local mask=${1:u}
@@ -69,7 +75,7 @@ rc() {
   sort_entries=("${(@oi)sort_entries}")
   matches=("${(@)sort_entries#*$'\0'}")
 
-  if [[ ! -t 1 ]]; then
+  if (( ! print_path )) && [[ ! -t 1 ]]; then
     print -r -l -- "${matches[@]}"
     return 0
   fi
@@ -105,5 +111,9 @@ rc() {
     selected+=("${line#*$'\t'}")
   done
   (( ${#selected} == 0 )) && return 1
+  if (( print_path )); then
+    command realpath -- "${selected[@]}"
+    return $?
+  fi
   "${=EDITOR:-nvim}" "${selected[@]}"
 }
