@@ -10,7 +10,9 @@
     "model.list": "<leader>m",
     "variant.cycle": "ctrl+t",
     "variant.list": "<leader>v",
-    "prompt.skills": "<leader>k"
+    "prompt.skills": "<leader>k",
+    "session.find": "super+f,<leader>/",
+    "file_picker.open": "<leader>f"
   },
   "$schema": "https://opencode.ai/v2/cli.json",
   "theme": {
