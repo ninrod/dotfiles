@@ -18,3 +18,6 @@ set -g history-limit 30000
 
 # Renumber windows automatically after removing a window
 set-option -g renumber-windows on
+
+# Enable mouse support by default (toggleable with F11 or prefix + m)
+set -g mouse on

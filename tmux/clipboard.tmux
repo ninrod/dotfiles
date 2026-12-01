@@ -12,7 +12,7 @@ bind-key -T copy-mode-vi 'C-v' send -X rectangle-toggle
 # Programs that never request focus reporting are unaffected.
 set -g focus-events on
 
-# Use Windows CRLF in WSL and tmux's native clipboard integration elsewhere.
+# Use Windows CRLF in WSL (for y and mouse selections) and tmux's native clipboard integration elsewhere.
 if-shell 'test -n "$WSL_DISTRO_NAME"' \
-    "bind-key -T copy-mode-vi 'y' send-keys -X copy-pipe-and-cancel 'win32yank.exe -i --crlf'" \
+    "set -s copy-command 'win32yank.exe -i --crlf' ; bind-key -T copy-mode-vi 'y' send-keys -X copy-pipe-and-cancel" \
     "bind-key -T copy-mode-vi 'y' send-keys -X copy-selection"
