@@ -1,0 +1,13 @@
+{
+  "browser": {
+    "launchOptions": {
+      "args": [
+        "--disable-gpu",
+        "--disable-software-rasterizer"
+      ],
+      "ignoreDefaultArgs": [
+        "--hide-scrollbars"
+      ]
+    }
+  }
+}

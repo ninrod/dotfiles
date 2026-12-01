@@ -8,15 +8,66 @@ allowed-tools: Bash(playwright-cli:*) Bash(npx playwright:*) Bash(npx --no-insta
 
 ## Required viewport
 
-Always use a **2560 x 1080** viewport for browser sessions unless the user explicitly requests a different size or device emulation. Immediately after opening or attaching to a browser, run `playwright-cli resize 2560 1080` before inspecting, interacting with, capturing, or sharing the page. Apply this to reused sessions too, and use the same session selector (`-s=<name>`) for named sessions. When using the local CLI fallback, run the equivalent `npx playwright cli resize 2560 1080` command.
+Use a **1600 x 770** viewport by default when running in the WSL2 headless + Playwright Dashboard workflow (it fills the dashboard viewport area cleanly without dead sidebars while keeping text readable), unless the user explicitly requests a different size or device emulation. If the user explicitly requests a native Linux headed browser inside WSL, use **2560 x 1080** unless another size is requested. Immediately after opening or attaching to a browser, run `playwright-cli resize 1600 770` (or the requested size) before inspecting, interacting with, capturing, or sharing the page. Apply this to reused sessions too, and use the same session selector (`-s=<name>`) for named sessions. When using the local CLI fallback, run the equivalent `npx playwright cli resize 1600 770` command.
+
+## WSL2 headless + Windows browser dashboard (default)
+
+Assume WSLg / Linux GUI is unavailable by default. Do **not** pass `--headed` and do **not** run `playwright-cli show` without `--port`, unless the user explicitly asks to open a native Linux browser inside WSL.
+
+**Mandatory session config (scrollbars + GPU fix):**
+- Vertical and horizontal scrollbars must **always** remain visible. Playwright injects `--hide-scrollbars` in headless mode by default, which hides them.
+- In WSL2 without WSLg, headless Chrome can also hang GPU compositing (causing blank dashboard screencasts and `screenshot` timeouts).
+- Therefore, **always** pass the bundled config file `wsl-headless.config.json` (which sets `--disable-gpu`, `--disable-software-rasterizer`, and `ignoreDefaultArgs: ["--hide-scrollbars"]`) when calling `playwright-cli open`:
+
+```bash
+playwright-cli open --config="$HOME/.config/opencode/skills/playwright-cli/wsl-headless.config.json" <url>
+```
+
+Whenever the user asks to open a page and show it to them (or inspect/review the live UI):
+
+1. Open the browser headless with the mandatory WSL2 config (`playwright-cli open --config="$HOME/.config/opencode/skills/playwright-cli/wsl-headless.config.json" <url>`).
+2. Apply the default dashboard viewport (`playwright-cli resize 1600 770`).
+3. Start (or reuse) the Playwright Dashboard HTTP server on an ephemeral port (`--port=0`) in the background, open its `http://localhost:<port>` URL in the default Windows browser via `explorer.exe`, and also share the URL in the response:
+
+```bash
+mkdir -p /tmp/opencode
+DASH_LOG="/tmp/opencode/playwright-dashboard.log"
+URL=""
+if [ -f "$DASH_LOG" ]; then
+  CANDIDATE=$(grep -oE 'http://localhost:[0-9]+' "$DASH_LOG" | tail -n 1)
+  if [ -n "$CANDIDATE" ] && curl -sf --max-time 1 "$CANDIDATE" >/dev/null 2>&1; then
+    URL="$CANDIDATE"
+  fi
+fi
+if [ -z "$URL" ]; then
+  playwright-cli show --kill >/dev/null 2>&1 || true
+  rm -f "$DASH_LOG"
+  nohup playwright-cli show --port=0 </dev/null >"$DASH_LOG" 2>&1 &
+  for _ in $(seq 1 30); do
+    URL=$(grep -oE 'http://localhost:[0-9]+' "$DASH_LOG" 2>/dev/null | tail -n 1)
+    [ -n "$URL" ] && break
+    sleep 0.2
+  done
+fi
+echo "$URL"
+explorer.exe "$URL" || true
+```
+
+Notes:
+- `explorer.exe` commonly exits with status `1` even when it successfully opens the URL in the default Windows browser, so keep `|| true`.
+- The dashboard is a singleton: if you run `playwright-cli show --port=0` while one is already running, it prints only `Dashboard is running pid=<pid>` without the URL, so always reuse the live URL from `$DASH_LOG` or restart via `playwright-cli show --kill` first.
+- Before calling `playwright-cli show --annotate`, make sure the HTTP dashboard above is running and open in the Windows browser; `--annotate` attaches to that running dashboard.
+- Stop the dashboard daemon when tearing everything down with `playwright-cli show --kill`.
+- When using the local CLI fallback, replace `playwright-cli` with `npx playwright cli`.
+- **Explicit exception:** only use `playwright-cli open --headed` or plain `playwright-cli show` (without `--port`) if the user explicitly requests a native Linux browser inside WSL.
 
 ## Quick start
 
 ```bash
-# open new browser
-playwright-cli open
+# open new browser (with WSL2 headless config)
+playwright-cli open --config="$HOME/.config/opencode/skills/playwright-cli/wsl-headless.config.json"
 # apply the required viewport
-playwright-cli resize 2560 1080
+playwright-cli resize 1600 770
 # navigate to a page
 playwright-cli goto https://playwright.dev
 # interact with the page using refs from the snapshot
@@ -466,7 +517,10 @@ playwright-cli close
 Ask the user for UI review or design feedback. The user draws boxes on the live page and types comments; you receive the annotated screenshot, the snapshot of the marked region, and the user's notes. Use this whenever the user asks for "UI review", "design feedback", or to "ask the user what they think / want / mean":
 
 ```bash
-playwright-cli open https://example.com
+playwright-cli open --config="$HOME/.config/opencode/skills/playwright-cli/wsl-headless.config.json" https://example.com
+playwright-cli resize 1600 770
+# Ensure the HTTP dashboard (--port=0) is running and opened in the Windows browser first
+# (see "WSL2 headless + Windows browser dashboard (default)"), then:
 playwright-cli show --annotate
 ```
 
