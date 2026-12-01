@@ -10,3 +10,16 @@ Do not use for: refactoring, debugging, or reviewing code that does not depend o
 3. `query-docs` with the selected library ID and what to look up in the library's documentation (not single words), scoped to a single concept. If the question spans multiple distinct concepts (e.g. routing and auth and caching), make a separate `query-docs` call per concept with the same library ID, unless the question is about how the concepts interact — combined queries dilute ranking and return shallow results for each topic
 4. Answer using the fetched docs
 <!-- context7 -->
+
+<!-- organizar-docs-feature -->
+## Memória de features (`docs/features/<nome>/`)
+
+Quando o trabalho atual pertencer a uma feature documentada em `docs/features/<nome>/`, mantenha essa documentação sincronizada automaticamente, sem esperar pedido explícito:
+
+- **Fatia concluída e verificada:** atualize `status.md` com o avanço verificado, o teste/comando executado, o resultado observado e a próxima ação.
+- **Decisão confirmada ou novo bloqueio:** atualize `problems.md` (e `qN.md`, se existir), reflita a decisão em `feature.md` ou `plan.md` quando afetar a entrega, e ajuste `status.md`.
+- **Investigação reutilizável ou defeito observado:** registre em `research/` ou `bugs/` sem promover hipóteses ou defeitos automaticamente a requisitos.
+- **Pós-compactação:** releia `status.md` e a fatia atual em `plan.md` antes de continuar.
+
+Evite micro-edições a cada comando trivial; atualize nesses marcos reais, nunca declare fatia concluída sem evidência e não faça commit sem pedido separado. Para criar, reorganizar ou retomar a estrutura, carregue a skill `organizar-docs-feature`.
+<!-- organizar-docs-feature -->

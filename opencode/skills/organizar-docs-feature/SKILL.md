@@ -1,6 +1,6 @@
 ---
 name: organizar-docs-feature
-description: Cria, organiza e retoma a documentação de uma feature em docs/features/<nome-da-feature>, separando requisitos, plano de implementação, status, questões de decisão, investigação e bugs. Usar quando o usuário pedir esse scaffold, pedir para organizar a memória de uma feature ou indicar uma feature documentada que quer retomar. Não usar em tarefas de código não relacionadas.
+description: Cria, organiza, retoma e mantém atualizada a documentação de uma feature em docs/features/<nome-da-feature>, separando requisitos, plano de implementação, status, questões de decisão, investigação e bugs. Usar quando o usuário pedir esse scaffold, pedir para organizar a memória de uma feature, indicar uma feature documentada que quer retomar ou estiver trabalhando em uma feature já documentada. Não usar em tarefas de código não relacionadas.
 ---
 
 # Organizar a documentação de uma feature
@@ -10,7 +10,7 @@ description: Cria, organiza e retoma a documentação de uma feature em docs/fea
 1. Identifique a raiz do projeto indicado pelo usuário. Em Git, use a raiz do checkout/worktree ativo, não a raiz de outro repositório, e respeite as instruções locais. Sem Git, use a raiz do projeto indicada ou identificada com segurança; pergunte se houver ambiguidade.
 2. Use o nome de diretório escolhido pelo usuário. Se ele não o informou, pergunte; se forneceu só um título que precisa de normalização, proponha um nome curto em kebab-case e confirme. O nome é um segmento de caminho, não um caminho absoluto ou aninhado: rejeite separadores e componentes como `.` e `..`. Confirme que o destino permanece dentro da raiz e não sai dela por links simbólicos.
 3. Crie ou atualize somente `<raiz-do-projeto>/docs/features/<nome-da-feature>/`. Se a pasta existir, leia o que há antes de editar. Preserve trabalho do usuário, decisões e links; não duplique o scaffold nem sobrescreva documentos existentes com templates. Em migrações solicitadas, atualize referências relativas de entrada e saída.
-4. A skill organiza documentação. Não implemente a feature, não altere instruções globais do projeto e não faça commit sem um pedido separado.
+4. Quando acionada apenas para criar, reorganizar ou diagnosticar a retomada da documentação, não implemente código. Durante a execução contínua de uma feature retomada, mantenha a documentação sincronizada automaticamente nos gatilhos abaixo. Em ambos os casos, não altere instruções globais do projeto e não faça commit sem um pedido separado.
 
 ## Estrutura
 
@@ -47,3 +47,15 @@ Use os arquivos em `templates/`, relativos a este `SKILL.md`, como ponto de part
 - **Consolidar:** quando uma decisão for confirmada, atualize o resumo em `problems.md` e o histórico no `qN.md`, se houver. Se a decisão afetar a entrega, reflita-a em `feature.md` ou `plan.md` conforme a responsabilidade, e atualize `status.md` se ela mudar a próxima ação ou o bloqueio. Faça essas atualizações juntas para evitar contradições.
 - **Retomar:** só faça a leitura de retomada para a feature pedida pelo usuário. Leia README → status; consulte as fatias do plano e as questões referenciadas apenas conforme a tarefa. Se pedirem somente um diagnóstico da retomada, responda onde parou, o que vem a seguir e por quê, sem começar a implementar.
 - **Verificar:** confira caminhos e âncoras de links locais, correspondência entre IDs e arquivos `qN.md`, ausência de placeholders não resolvidos, e coerência entre estado atual, questões e plano. Em Git, rode `git diff --check` e preserve o staging. Informe o destino e o que foi criado ou ajustado.
+
+## Manutenção contínua (gatilhos automáticos)
+
+Durante o trabalho em uma feature já documentada, mantenha `docs/features/<nome-da-feature>/` atualizado automaticamente nos marcos abaixo, sem esperar pedido explícito do usuário — evitando micro-edições a cada comando trivial:
+
+- **Fatia concluída e verificada:** atualize `status.md` no mesmo turno com o último avanço verificado, o teste ou comando executado, o resultado observado e a nova próxima ação.
+- **Decisão confirmada na conversa:** consolide `problems.md` (e o `qN.md` correspondente, se existir) e reflita a regra operacional em `feature.md` ou `plan.md` antes de seguir implementando com base nela.
+- **Bloqueio, nova questão ou mudança de plano:** atualize `status.md` e abra a questão em `problems.md` (ou ajuste `plan.md`) assim que o impedimento ou desvio for identificado.
+- **Descoberta reutilizável ou defeito observado:** salve investigações relevantes em `research/` e defeitos observados em `bugs/` em vez de deixá-los apenas no histórico do chat.
+- **Pós-compactação:** se a sessão compactar durante uma feature ativa, releia `status.md` e a fatia corrente em `plan.md` antes de continuar.
+
+Preserve o rigor epistêmico mesmo no modo automático: só promova algo a requisito, decisão resolvida ou fatia concluída com confirmação explícita ou evidência verificada, e não faça commit sem pedido separado.

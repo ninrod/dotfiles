@@ -8,3 +8,7 @@ Quando o usuário pedir para retomar esta feature, comece pelo [status](status.m
 - [research/](research/): investigações e referências.
 - [bugs/](bugs/): defeitos e evidências; a presença aqui não os inclui automaticamente no escopo.
 - [screenshots/](screenshots/): capturas de telas relevantes, usadas como referência visual nas decisões.
+
+## Manutenção
+
+Durante o trabalho nesta feature, atualize [status.md](status.md) (e os arquivos impactados) automaticamente ao concluir e verificar uma fatia, confirmar uma decisão ou encontrar um bloqueio — sem esperar pedido explícito. Após compactação de contexto, releia [status.md](status.md) e a fatia atual em [plan.md](plan.md) antes de continuar.
