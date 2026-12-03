@@ -6,13 +6,15 @@ const MAX_EMPTY_RESULTS = 200
 const MAX_SEARCH_RESULTS = 150
 
 function splitPath(filePath: string): { filename: string; dir: string } {
-  const lastSlash = filePath.lastIndexOf("/")
+  const isDir = filePath.endsWith("/")
+  const trimmed = isDir ? filePath.slice(0, -1) : filePath
+  const lastSlash = trimmed.lastIndexOf("/")
   if (lastSlash < 0) {
     return { filename: filePath, dir: "" }
   }
   return {
-    filename: filePath.slice(lastSlash + 1),
-    dir: filePath.slice(0, lastSlash),
+    filename: isDir ? `${trimmed.slice(lastSlash + 1)}/` : trimmed.slice(lastSlash + 1),
+    dir: trimmed.slice(0, lastSlash),
   }
 }
 
@@ -75,7 +77,8 @@ function formatFileOption(
 
 function scorePath(filePath: string, tokens: string[], isAttached: boolean): number {
   const lower = filePath.toLowerCase()
-  const lastSlash = lower.lastIndexOf("/")
+  const trimmed = lower.endsWith("/") ? lower.slice(0, -1) : lower
+  const lastSlash = trimmed.lastIndexOf("/")
   const base = lastSlash >= 0 ? lower.slice(lastSlash + 1) : lower
   let total = isAttached ? 50 : 0
 
@@ -126,10 +129,18 @@ function searchFiles(
     return options.slice(0, MAX_EMPTY_RESULTS)
   }
 
-  const tokens = trimmed.split(/\s+/).filter(Boolean)
+  const dirsOnly = trimmed.endsWith("/")
+  const effectiveQuery = dirsOnly ? trimmed.replace(/\/+$/, "").trim() : trimmed
+  const candidates = dirsOnly ? options.filter((option) => option.value.endsWith("/")) : options
+
+  if (!effectiveQuery) {
+    return candidates.slice(0, MAX_EMPTY_RESULTS)
+  }
+
+  const tokens = effectiveQuery.split(/\s+/).filter(Boolean)
   const scored: Array<{ option: DialogSelectOption<string>; score: number }> = []
 
-  for (const option of options) {
+  for (const option of candidates) {
     const score = scorePath(option.value, tokens, option.category === "Attached")
     if (score >= 0) {
       scored.push({ option, score })
@@ -272,8 +283,8 @@ export default Plugin.define({
             : undefined
 
         const selectionPromise = context.ui.dialog.select<string>({
-          title: "Attach file",
-          placeholder: "Search files in repository...",
+          title: "Attach file or directory",
+          placeholder: "Search files and directories in repository...",
           options,
           search: searchFiles,
           actions,
@@ -313,8 +324,8 @@ export default Plugin.define({
       commands: [
         {
           id: "file_picker.open",
-          title: "Attach file",
-          description: "Select a repository file to attach to the next prompt",
+          title: "Attach file or directory",
+          description: "Select a repository file or directory to attach to the next prompt",
           group: "Prompt",
           bind: "<leader>f",
           palette: true,

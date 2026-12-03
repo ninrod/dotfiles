@@ -1,4 +1,14 @@
 {
+  "$schema": "https://opencode.ai/config.json",
+  "model": "github-copilot/gemini-4-neon",
+  "agents": {
+    "build": {
+      "model": "github-copilot/gemini-4-neon#medium"
+    },
+    "plan": {
+      "model": "github-copilot/gemini-4-neon#medium"
+    }
+  },
   "plugins": [
     "git+https://github.com/anomalyco/opencode.git#path:packages/plugins/figma"
   ],

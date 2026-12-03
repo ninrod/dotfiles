@@ -39,27 +39,45 @@ function runCommand(
   })
 }
 
-function parseLines(stdout: string): string[] {
+function collectPathsWithDirs(stdout: string): string[] {
   const seen = new Set<string>()
   const files: string[] = []
+  const dirs: string[] = []
+
   for (const raw of stdout.split(/\r?\n/)) {
     const trimmed = raw.trim()
     if (!trimmed) continue
-    const normalized = trimmed.replaceAll("\\", "/")
-    if (seen.has(normalized)) continue
-    seen.add(normalized)
-    files.push(normalized)
+    const normalized = trimmed.replaceAll("\\", "/").replace(/^\.\//, "")
+    if (!normalized) continue
+
+    if (!seen.has(normalized)) {
+      seen.add(normalized)
+      files.push(normalized)
+    }
+
+    let slashIdx = normalized.indexOf("/")
+    while (slashIdx !== -1) {
+      const dir = normalized.slice(0, slashIdx + 1)
+      if (!seen.has(dir)) {
+        seen.add(dir)
+        dirs.push(dir)
+      }
+      slashIdx = normalized.indexOf("/", slashIdx + 1)
+    }
+
     if (files.length >= MAX_FILES) break
   }
-  files.sort((a, b) => a.localeCompare(b))
-  return files
+
+  const all = [...files, ...dirs]
+  all.sort((a, b) => a.localeCompare(b))
+  return all
 }
 
 async function walkFallback(root: string, signal?: AbortSignal): Promise<string[]> {
-  const files: string[] = []
+  const entriesOut: string[] = []
   const queue: string[] = [""]
 
-  while (queue.length > 0 && files.length < MAX_FILES) {
+  while (queue.length > 0 && entriesOut.length < MAX_FILES) {
     if (signal?.aborted) break
     const relDir = queue.shift()!
     const absDir = relDir ? path.join(root, relDir) : root
@@ -72,16 +90,19 @@ async function walkFallback(root: string, signal?: AbortSignal): Promise<string[
     for (const entry of entries) {
       if (entry.isDirectory()) {
         if (FALLBACK_SKIP_DIRS.has(entry.name)) continue
-        queue.push(relDir ? `${relDir}/${entry.name}` : entry.name)
+        const nextDir = relDir ? `${relDir}/${entry.name}` : entry.name
+        queue.push(nextDir)
+        entriesOut.push(`${nextDir}/`)
+        if (entriesOut.length >= MAX_FILES) break
       } else if (entry.isFile() || entry.isSymbolicLink()) {
-        files.push(relDir ? `${relDir}/${entry.name}` : entry.name)
-        if (files.length >= MAX_FILES) break
+        entriesOut.push(relDir ? `${relDir}/${entry.name}` : entry.name)
+        if (entriesOut.length >= MAX_FILES) break
       }
     }
   }
 
-  files.sort((a, b) => a.localeCompare(b))
-  return files
+  entriesOut.sort((a, b) => a.localeCompare(b))
+  return entriesOut
 }
 
 async function listRepoFiles(directory: string, signal?: AbortSignal): Promise<string[]> {
@@ -93,7 +114,7 @@ async function listRepoFiles(directory: string, signal?: AbortSignal): Promise<s
       signal,
     )
     if (res.stdout.length > 0 || res.code === 0 || res.code === 1) {
-      return parseLines(res.stdout)
+      return collectPathsWithDirs(res.stdout)
     }
   } catch (err) {
     if ((err as Error)?.name === "AbortError") return []
@@ -107,7 +128,7 @@ async function listRepoFiles(directory: string, signal?: AbortSignal): Promise<s
       signal,
     )
     if (res.code === 0) {
-      return parseLines(res.stdout)
+      return collectPathsWithDirs(res.stdout)
     }
   } catch (err) {
     if ((err as Error)?.name === "AbortError") return []

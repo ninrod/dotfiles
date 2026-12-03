@@ -5,7 +5,9 @@
 ** Modelo
 
 [<leader>m]: escolhe modelo
-[C-t]: configura effort level
+[<leader>v]: configura effort level
+[<leader>f]: escolhe o file via plugin próprio
+[<leader>k]: escolhe a skill
 
 ** edição
 
