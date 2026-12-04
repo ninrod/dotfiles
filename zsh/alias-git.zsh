@@ -17,13 +17,19 @@ alias gpf='git push --force-with-lease'
 alias gm='git merge'
 ealias gr='git reset'
 
-# Run a command in each immediate child directory containing .git.
+# Run a command in each git repository under the current directory, without descending into found repos.
 repo_all() {
-  local d
-  for d in */(N); do
-    [[ -d "$d/.git" ]] || continue
-    echo "== ${d%/}"
-    (builtin cd -- "$d" && "$@") || return $?
+  local dir
+  local -a stack=(.)
+  while (( ${#stack} )); do
+    dir=$stack[1]
+    shift stack
+    if [[ -d "$dir/.git" || -f "$dir/.git" ]]; then
+      print -r -- "== ${dir#./}"
+      (builtin cd -- "$dir" && "$@") || return $?
+      continue
+    fi
+    stack=("$dir"/[^.]*(/N) "${stack[@]}")
   done
 }
 
