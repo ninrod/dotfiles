@@ -25,6 +25,16 @@
       "headers": {
         "Authorization": "Bearer ctx7sk-70e32a55-2b0f-44c7-b908-787ab8c584e5"
       }
+    },
+    "servers": {
+      "github": {
+        "type": "remote",
+        "url": "https://api.githubcopilot.com/mcp/",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:GITHUB_PERSONAL_ACCESS_TOKEN}"
+        }
+      }
     }
   }
 }
