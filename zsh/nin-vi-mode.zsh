@@ -57,8 +57,9 @@ bindkey -M vicmd '\e' nin-noop
 # function para colar do clipboard do Windows no Zsh
 zsh-win32yank-paste() {
   local clipboard
-  clipboard=$(win32yank.exe -o --lf)
-  LBUFFER="${LBUFFER}${clipboard}"
+  clipboard=$(win32yank.exe -o --lf) || return
+  CUTBUFFER="$clipboard"
+  zle vi-put-after
 }
 
 # Cria o widget customizado
