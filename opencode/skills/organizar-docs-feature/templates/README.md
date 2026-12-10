@@ -1,7 +1,9 @@
 # {{TITULO}} — como retomar
 
-Quando o usuário pedir para retomar esta feature, comece pelo [status](status.md). Ele indica onde paramos, o próximo passo e o que ainda o bloqueia. Siga os links necessários à tarefa, sem reler toda a investigação.
+Quando o usuário pedir para retomar esta feature, comece por [status.md](status.md), que mostra apenas o estado atual (onde paramos, o próximo passo e o que ainda o bloqueia). Siga os links necessários à tarefa, sem reler toda a investigação.
 
+- [status.md](status.md): estado atual da entrega (último avanço verificado, próxima ação e bloqueios).
+- [history.md](history.md): histórico para a posteridade do que já foi concluído e verificado anteriormente.
 - [feature.md](feature.md): objetivo, requisitos e limites.
 - [plan.md](plan.md): como implementar e verificar cada fatia.
 - [problems.md](problems.md): questões abertas ou resolvidas e links para os `qN.md` com a discussão.
@@ -11,4 +13,4 @@ Quando o usuário pedir para retomar esta feature, comece pelo [status](status.m
 
 ## Manutenção
 
-Durante o trabalho nesta feature, atualize [status.md](status.md) (e os arquivos impactados) automaticamente ao concluir e verificar uma fatia, confirmar uma decisão ou encontrar um bloqueio — sem esperar pedido explícito. Após compactação de contexto, releia [status.md](status.md) e a fatia atual em [plan.md](plan.md) antes de continuar.
+Durante o trabalho nesta feature, ao concluir e verificar uma fatia, mova o avanço anterior já concluído de [status.md](status.md) para [history.md](history.md) e atualize [status.md](status.md) (e os arquivos impactados) automaticamente — mantendo em `status.md` apenas o estado atual, sem esperar pedido explícito. Após compactação de contexto, releia [status.md](status.md) e a fatia atual em [plan.md](plan.md) antes de continuar.

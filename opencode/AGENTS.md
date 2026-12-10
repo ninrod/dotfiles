@@ -22,7 +22,7 @@ Do not use for: refactoring, debugging, or reviewing code that does not depend o
 
 Quando o trabalho atual pertencer a uma feature documentada em `docs/features/<nome>/`, mantenha essa documentação sincronizada automaticamente, sem esperar pedido explícito:
 
-- **Fatia concluída e verificada:** atualize `status.md` com o avanço verificado, o teste/comando executado, o resultado observado e a próxima ação.
+- **Fatia concluída e verificada:** mova o avanço anterior já concluído de `status.md` para `history.md` e mantenha `status.md` apenas com o estado atual (último avanço verificado, teste/comando executado, resultado observado, próxima ação e bloqueios).
 - **Decisão confirmada ou novo bloqueio:** atualize `problems.md` (e `qN.md`, se existir), reflita a decisão em `feature.md` ou `plan.md` quando afetar a entrega, e ajuste `status.md`.
 - **Investigação reutilizável ou defeito observado:** registre em `research/` ou `bugs/` sem promover hipóteses ou defeitos automaticamente a requisitos.
 - **Pós-compactação:** releia `status.md` e a fatia atual em `plan.md` antes de continuar.

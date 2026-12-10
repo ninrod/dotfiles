@@ -1,6 +1,6 @@
 ---
 name: organizar-docs-feature
-description: Cria, organiza, retoma e mantém atualizada a documentação de uma feature em docs/features/<nome-da-feature>, separando requisitos, plano de implementação, status, questões de decisão, investigação e bugs. Usar quando o usuário pedir esse scaffold, pedir para organizar a memória de uma feature, indicar uma feature documentada que quer retomar ou estiver trabalhando em uma feature já documentada. Não usar em tarefas de código não relacionadas.
+description: Cria, organiza, retoma e mantém atualizada a documentação de uma feature em docs/features/<nome-da-feature>, separando requisitos, plano de implementação, status atual, histórico, questões de decisão, investigação e bugs. Usar quando o usuário pedir esse scaffold, pedir para organizar a memória de uma feature, indicar uma feature documentada que quer retomar ou estiver trabalhando em uma feature já documentada. Não usar em tarefas de código não relacionadas.
 ---
 
 # Organizar a documentação de uma feature
@@ -19,6 +19,7 @@ docs/features/<nome-da-feature>/
 ├── README.md
 ├── feature.md
 ├── status.md
+├── history.md        # histórico do que já foi concluído; criar quando houver avanços anteriores a arquivar
 ├── problems.md
 ├── plan.md
 ├── q1.md, q2.md, ...  # somente quando houver questões reais
@@ -33,7 +34,8 @@ Use os arquivos em `templates/`, relativos a este `SKILL.md`, como ponto de part
 
 - **`README.md` — por onde retomar?** Mapa curto. Quando o usuário pedir para retomar esta feature, ler primeiro `status.md` e seguir apenas os links necessários. Não copiar status ou decisões para cá.
 - **`feature.md` — o que deve ser entregue?** Objetivo, requisitos, comportamento esperado, limites e invariantes de produto. Evitar histórico de discussão e detalhes transitórios do checkout.
-- **`status.md` — onde paramos?** Último avanço verificado, próxima ação e bloqueios específicos da próxima fatia. Referenciar as questões pertinentes sem repetir o índice. Se houve implementação, indicar teste/comando e resultado observado. Não declarar uma fatia concluída sem evidência.
+- **`status.md` — onde paramos agora?** Somente o estado atual: último avanço verificado, próxima ação, pendências abertas e bloqueios específicos da próxima fatia. Referenciar as questões pertinentes sem repetir o índice. Se houve implementação, indicar teste/comando e resultado observado. Não declarar uma fatia concluída sem evidência, e não acumular diário cronológico aqui: o que já foi concluído anteriormente vai para `history.md`.
+- **`history.md` — o que já foi feito até aqui?** Registro histórico, para a posteridade, das fatias, entregas, verificações e eventos já concluídos e superados pelo estado atual em `status.md`. Preserva commits, comandos verificados e contexto relevante sem poluir a retomada rápida.
 - **`problems.md` — o que ainda precisa de decisão?** Índice das questões por ID estável (`Q1`, `Q2`, …). Use um título `## Q1` para gerar a âncora `#q1`, seguido de status, resumo breve, decisão final somente se confirmada e link para o `qN.md` correspondente quando existir. Distinguir `Em aberto`, `Bloqueadora`, `Lacuna de evidência` e `Resolvida`. Não criar perguntas de preenchimento nem converter uma recomendação em aprovação.
 - **`plan.md` — como implementar e verificar?** Fatias executáveis com pré-requisitos, regras a preservar, integrações afetadas e resultados observáveis. Expresse decisões vigentes como regras operacionais; para dependências abertas, aponte para `problems.md`. Não mantenha uma segunda lista de questões, um diário de status ou a investigação do legado no plano.
 - **`qN.md` — por que esta questão existe e como foi decidida?** Discussão, alternativas, evidências, justificativa e decisão confirmada, se houver. Use `templates/questao.md` quando uma questão real exigir registro detalhado (por exemplo, uma rodada com `grill-me`); substitua `{{NUMERO}}` e `{{PERGUNTA}}` e grave como `q1.md`, `q2.md` etc. Use o número seguinte ao maior ID já usado, buscando no índice e nos arquivos. Se for apenas um resumo no índice, não crie um arquivo vazio.
@@ -43,16 +45,16 @@ Use os arquivos em `templates/`, relativos a este `SKILL.md`, como ponto de part
 
 ## Criar, consolidar ou retomar
 
-- **Criar:** prepare o esqueleto e anote somente os fatos e decisões disponíveis. `problems.md` pode começar sem questões; `plan.md` pode dizer que as fatias ainda não foram definidas.
-- **Consolidar:** quando uma decisão for confirmada, atualize o resumo em `problems.md` e o histórico no `qN.md`, se houver. Se a decisão afetar a entrega, reflita-a em `feature.md` ou `plan.md` conforme a responsabilidade, e atualize `status.md` se ela mudar a próxima ação ou o bloqueio. Faça essas atualizações juntas para evitar contradições.
-- **Retomar:** só faça a leitura de retomada para a feature pedida pelo usuário. Leia README → status; consulte as fatias do plano e as questões referenciadas apenas conforme a tarefa. Se pedirem somente um diagnóstico da retomada, responda onde parou, o que vem a seguir e por quê, sem começar a implementar.
+- **Criar:** prepare o esqueleto e anote somente os fatos e decisões disponíveis. `problems.md` pode começar sem questões; `plan.md` pode dizer que as fatias ainda não foram definidas. `history.md` pode ser criado já no início com `templates/history.md` ou apenas quando houver o primeiro avanço anterior a mover de `status.md`.
+- **Consolidar:** quando uma decisão for confirmada, atualize o resumo em `problems.md` e o histórico no `qN.md`, se houver. Se a decisão afetar a entrega, reflita-a em `feature.md` ou `plan.md` conforme a responsabilidade, e atualize `status.md` se ela mudar a próxima ação ou o bloqueio. Quando um novo avanço concluído substituir o anterior em `status.md`, mova o registro anterior já concluído para `history.md`. Faça essas atualizações juntas para evitar contradições.
+- **Retomar:** só faça a leitura de retomada para a feature pedida pelo usuário. Leia README → `status.md`; consulte as fatias do plano e as questões referenciadas apenas conforme a tarefa (só leia `history.md` se o usuário pedir histórico ou a tarefa exigir contexto passado). Se pedirem somente um diagnóstico da retomada, responda onde parou, o que vem a seguir e por quê, sem começar a implementar.
 - **Verificar:** confira caminhos e âncoras de links locais, correspondência entre IDs e arquivos `qN.md`, ausência de placeholders não resolvidos, e coerência entre estado atual, questões e plano. Em Git, rode `git diff --check` e preserve o staging. Informe o destino e o que foi criado ou ajustado.
 
 ## Manutenção contínua (gatilhos automáticos)
 
 Durante o trabalho em uma feature já documentada, mantenha `docs/features/<nome-da-feature>/` atualizado automaticamente nos marcos abaixo, sem esperar pedido explícito do usuário — evitando micro-edições a cada comando trivial:
 
-- **Fatia concluída e verificada:** atualize `status.md` no mesmo turno com o último avanço verificado, o teste ou comando executado, o resultado observado e a nova próxima ação.
+- **Fatia concluída e verificada:** mova o avanço anterior já concluído de `status.md` para `history.md` (criando-o com `templates/history.md` se ainda não existir) e atualize `status.md` no mesmo turno apenas com o estado atual (último avanço verificado, teste ou comando executado, resultado observado, nova próxima ação e bloqueios).
 - **Decisão confirmada na conversa:** consolide `problems.md` (e o `qN.md` correspondente, se existir) e reflita a regra operacional em `feature.md` ou `plan.md` antes de seguir implementando com base nela.
 - **Bloqueio, nova questão ou mudança de plano:** atualize `status.md` e abra a questão em `problems.md` (ou ajuste `plan.md`) assim que o impedimento ou desvio for identificado.
 - **Descoberta reutilizável ou defeito observado:** salve investigações relevantes em `research/` e defeitos observados em `bugs/` em vez de deixá-los apenas no histórico do chat.

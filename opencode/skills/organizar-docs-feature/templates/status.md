@@ -4,4 +4,4 @@
 - **Próxima ação:** confirmar o objetivo e o primeiro resultado esperado.
 - **Bloqueios da próxima fatia:** ainda não avaliados.
 
-Ver [questões](problems.md) e [plano de implementação](plan.md).
+Ver [questões](problems.md), [plano de implementação](plan.md) e [histórico](history.md) (quando houver avanços anteriores arquivados).
