@@ -18,13 +18,13 @@ Do not use for: refactoring, debugging, or reviewing code that does not depend o
 <!-- context7 -->
 
 <!-- organizar-docs-feature -->
-## Memória de features (`docs/features/<nome>/`)
+## Memória de features (`docs/features/<nome>/` ou `docs/feature/<nome>/`)
 
-Quando o trabalho atual pertencer a uma feature documentada em `docs/features/<nome>/`, mantenha essa documentação sincronizada automaticamente, sem esperar pedido explícito:
+Quando o trabalho atual pertencer a uma feature documentada em `docs/features/<nome>/` (ou `docs/feature/<nome>/`, respeitando a pasta já usada pelo repositório), mantenha essa documentação sincronizada automaticamente, sem esperar pedido explícito:
 
-- **Fatia concluída e verificada:** mova o avanço anterior já concluído de `status.md` para `history.md` e mantenha `status.md` apenas com o estado atual (último avanço verificado, teste/comando executado, resultado observado, próxima ação e bloqueios).
+- **Fatia concluída e verificada:** mova o avanço anterior já concluído de `status.md` para `history.md` (atualizando o link no `README.md` se `history.md` acabou de ser criado em uma pasta legada) e mantenha `status.md` apenas com o estado atual (último avanço verificado, teste/comando executado, resultado observado, próxima ação e bloqueios).
 - **Decisão confirmada ou novo bloqueio:** atualize `problems.md` (e `qNN.md`, se existir — seguindo a máscara `q01.md`..`q99.md` e sem nunca apagar arquivos de questão), reflita a decisão em `feature.md` ou `plan.md` quando afetar a entrega, e ajuste `status.md`.
-- **Investigação reutilizável ou defeito observado:** registre em `research/` ou `bugs/` sem promover hipóteses ou defeitos automaticamente a requisitos.
+- **Investigação reutilizável ou defeito observado:** registre em `research/` ou `bugs/` sem promover hipóteses ou defeitos automaticamente a requisitos; se adicionar um novo arquivo de topo (como `GLOSSARY.md` ou `bd.md`), inclua-o no `README.md`.
 - **Pós-compactação:** releia `status.md` e a fatia atual em `plan.md` antes de continuar.
 
 Evite micro-edições a cada comando trivial; atualize nesses marcos reais, nunca declare fatia concluída sem evidência e não faça commit sem pedido separado. Para criar, reorganizar ou retomar a estrutura, carregue a skill `organizar-docs-feature`.
