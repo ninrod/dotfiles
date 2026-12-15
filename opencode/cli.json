@@ -12,7 +12,17 @@
     "variant.list": "<leader>v",
     "prompt.skills": "<leader>k",
     "session.find": "super+f,<leader>/",
-    "file_picker.open": "<leader>f"
+    "file_picker.open": "<leader>f",
+    "session.tab.select.1": "<leader>1,ctrl+f1",
+    "session.tab.select.2": "<leader>2,ctrl+f2",
+    "session.tab.select.3": "<leader>3,ctrl+f3",
+    "session.tab.select.4": "<leader>4,ctrl+f4",
+    "session.tab.select.5": "<leader>5,ctrl+f5",
+    "session.tab.select.6": "<leader>6,ctrl+f6",
+    "session.tab.select.7": "<leader>7,ctrl+f7",
+    "session.tab.select.8": "<leader>8,ctrl+f8",
+    "session.tab.select.9": "<leader>9,ctrl+f9",
+    "session.tab.select.10": "<leader>0,ctrl+f10"
   },
   "$schema": "https://opencode.ai/v2/cli.json",
   "theme": {
