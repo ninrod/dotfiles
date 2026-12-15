@@ -338,7 +338,9 @@ function FilePickerDialog(props: FilePickerDialogProps) {
         }}
         width="100%"
         height={listHeight()}
-        scrollbarOptions={{ visible: true }}
+        scrollX={false}
+        verticalScrollbarOptions={{ visible: true }}
+        horizontalScrollbarOptions={{ visible: false }}
       >
         <For each={displayRows()}>
           {(row) => {
@@ -605,7 +607,7 @@ export default Plugin.define({
               finish(undefined)
             },
           )
-          context.ui.dialog.set({ size: layout.size })
+          context.ui.dialog.set({ size: layout.size, centered: true })
         })
 
         if (!selected) return
