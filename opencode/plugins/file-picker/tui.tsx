@@ -1,22 +1,35 @@
-import { For, Show, createEffect, createMemo } from "solid-js"
-import { Plugin, type DialogSelectOption, type DialogSize } from "@opencode/plugin/tui"
+import { For, Show, createEffect, createMemo, createSignal, onMount } from "solid-js"
+import { Plugin, usePlugin, type DialogSelectOption, type DialogSize } from "@opencode/plugin/tui"
 import { FilePickerRpc } from "./rpc"
+import { searchCamelCaseFiles, searchNormalFiles, splitPath } from "./search"
 
-const MAX_EMPTY_RESULTS = 200
-const MAX_SEARCH_RESULTS = 150
-
-function splitPath(filePath: string): { filename: string; dir: string } {
-  const isDir = filePath.endsWith("/")
-  const trimmed = isDir ? filePath.slice(0, -1) : filePath
-  const lastSlash = trimmed.lastIndexOf("/")
-  if (lastSlash < 0) {
-    return { filename: filePath, dir: "" }
-  }
-  return {
-    filename: isDir ? `${trimmed.slice(lastSlash + 1)}/` : trimmed.slice(lastSlash + 1),
-    dir: trimmed.slice(0, lastSlash),
-  }
+interface FocusableRef {
+  focus?: () => void
 }
+
+interface ScrollableRef {
+  scrollTop?: number
+  scrollTo?: (position: number) => void
+}
+
+interface KeyLikeEvent {
+  name?: string
+  ctrl?: boolean
+  shift?: boolean
+  meta?: boolean
+  preventDefault?: () => void
+}
+
+interface MouseLikeEvent {
+  button?: number
+  isDragging?: boolean
+}
+
+type DisplayRow =
+  | { kind: "spacer" }
+  | { kind: "category"; label: string }
+  | { kind: "empty"; message: string }
+  | { kind: "option"; option: DialogSelectOption<string>; optionIndex: number }
 
 function compressDirPath(dir: string, maxLen: number): string {
   if (!dir) return "."
@@ -75,80 +88,375 @@ function formatFileOption(
   }
 }
 
-function scorePath(filePath: string, tokens: string[], isAttached: boolean): number {
-  const lower = filePath.toLowerCase()
-  const trimmed = lower.endsWith("/") ? lower.slice(0, -1) : lower
-  const lastSlash = trimmed.lastIndexOf("/")
-  const base = lastSlash >= 0 ? lower.slice(lastSlash + 1) : lower
-  let total = isAttached ? 50 : 0
-
-  for (const token of tokens) {
-    const baseIdx = base.indexOf(token)
-    if (baseIdx === 0) {
-      total += 120 - Math.min(base.length, 40)
-      continue
-    }
-    if (baseIdx > 0) {
-      total += 90 - Math.min(baseIdx, 30)
-      continue
-    }
-
-    const pathIdx = lower.indexOf(token)
-    if (pathIdx >= 0) {
-      const atBoundary = pathIdx === 0 || lower[pathIdx - 1] === "/"
-      total += atBoundary ? 70 : 50
-      continue
-    }
-
-    // Subsequence fuzzy fallback
-    let qi = 0
-    let streak = 0
-    let bestStreak = 0
-    for (let i = 0; i < lower.length && qi < token.length; i++) {
-      if (lower[i] === token[qi]) {
-        qi++
-        streak++
-        if (streak > bestStreak) bestStreak = streak
-      } else {
-        streak = 0
-      }
-    }
-    if (qi < token.length) return -1
-    total += 10 + bestStreak * 4
-  }
-
-  return total - Math.min(filePath.length * 0.1, 20)
+interface FilePickerDialogProps {
+  attachedOptions: readonly DialogSelectOption<string>[]
+  otherOptions: readonly DialogSelectOption<string>[]
+  hasStaged: boolean
+  onSelect: (value: string) => void
+  onCancel: () => void
+  onClearAttached: () => void
 }
 
-function searchFiles(
-  query: string,
-  options: readonly DialogSelectOption<string>[],
-): readonly DialogSelectOption<string>[] {
-  const trimmed = query.trim().toLowerCase()
-  if (!trimmed) {
-    return options.slice(0, MAX_EMPTY_RESULTS)
+function FilePickerDialog(props: FilePickerDialogProps) {
+  const context = usePlugin()
+  const [query, setQuery] = createSignal("")
+  const [camelCase, setCamelCase] = createSignal(false)
+  const [selectedIndex, setSelectedIndex] = createSignal(0)
+  const [hoveredIndex, setHoveredIndex] = createSignal<number | null>(null)
+  const [checkboxHovered, setCheckboxHovered] = createSignal(false)
+  const [clearHovered, setClearHovered] = createSignal(false)
+
+  let inputRef: FocusableRef | undefined
+  let scrollRef: ScrollableRef | undefined
+
+  const allOptions = [...props.attachedOptions, ...props.otherOptions]
+
+  onMount(() => {
+    queueMicrotask(() => inputRef?.focus?.())
+  })
+
+  const accentColor = () =>
+    context.theme.text.action?.primary?.base ?? context.theme.text.base
+  const selectedBg = () =>
+    context.theme.background?.selection ??
+    context.theme.background?.action?.primary?.$focused ??
+    context.theme.background?.raised?.high
+  const selectedFg = () =>
+    context.theme.text?.selection ??
+    context.theme.text?.action?.primary?.$focused ??
+    context.theme.text.base
+  const hoverBg = () =>
+    context.theme.background?.raised?.high ?? context.theme.background?.raised?.base
+
+  const listHeight = createMemo(() => {
+    const termHeight = context.renderer.height || process.stdout.rows || 30
+    return Math.max(8, Math.min(20, termHeight - 10))
+  })
+
+  const searchState = createMemo(() => {
+    if (!camelCase()) {
+      const options = searchNormalFiles(query(), allOptions)
+      return {
+        options,
+        defaultSelectedIndex: 0,
+        emptyMessage: "No matching files or directories",
+        showEmptyBelowAttached: false,
+      }
+    }
+
+    const res = searchCamelCaseFiles(query(), props.attachedOptions, props.otherOptions)
+    const emptyMessage = res.invalidQuery
+      ? "camelCaseCode expects letters only (A-Z)"
+      : "No matching .kt or .java files"
+    return {
+      options: res.options,
+      defaultSelectedIndex: res.defaultSelectedIndex,
+      emptyMessage,
+      showEmptyBelowAttached: props.attachedOptions.length > 0 && res.matchedFileCount === 0,
+    }
+  })
+
+  const displayRows = createMemo<DisplayRow[]>(() => {
+    const state = searchState()
+    const rows: DisplayRow[] = []
+    let lastCategory: string | undefined
+
+    state.options.forEach((option, optionIndex) => {
+      if (option.category && option.category !== lastCategory) {
+        if (rows.length > 0) {
+          rows.push({ kind: "spacer" })
+        }
+        rows.push({ kind: "category", label: option.category })
+        lastCategory = option.category
+      }
+      rows.push({ kind: "option", option, optionIndex })
+    })
+
+    if (state.options.length === 0) {
+      rows.push({ kind: "empty", message: state.emptyMessage })
+    } else if (state.showEmptyBelowAttached) {
+      rows.push({ kind: "spacer" })
+      rows.push({ kind: "category", label: "Files" })
+      rows.push({ kind: "empty", message: state.emptyMessage })
+    }
+
+    return rows
+  })
+
+  createEffect(() => {
+    const state = searchState()
+    const maxIdx = Math.max(0, state.options.length - 1)
+    setSelectedIndex(Math.min(state.defaultSelectedIndex, maxIdx))
+    setHoveredIndex(null)
+  })
+
+  createEffect(() => {
+    const rows = displayRows()
+    const idx = selectedIndex()
+    const visible = listHeight()
+    if (!scrollRef?.scrollTo) return
+
+    const rowY = rows.findIndex((row) => row.kind === "option" && row.optionIndex === idx)
+    if (rowY < 0) {
+      scrollRef.scrollTo(0)
+      return
+    }
+
+    const currentTop = scrollRef.scrollTop ?? 0
+    if (rowY <= 1 && currentTop > 0) {
+      scrollRef.scrollTo(0)
+    } else if (rowY < currentTop) {
+      scrollRef.scrollTo(rowY)
+    } else if (rowY >= currentTop + visible) {
+      scrollRef.scrollTo(rowY - visible + 1)
+    }
+  })
+
+  const moveSelection = (delta: number, wrap: boolean) => {
+    const count = searchState().options.length
+    if (count === 0) return
+    setSelectedIndex((prev) => {
+      if (wrap) {
+        return (prev + delta + count) % count
+      }
+      return Math.max(0, Math.min(count - 1, prev + delta))
+    })
   }
 
-  const dirsOnly = trimmed.endsWith("/")
-  const effectiveQuery = dirsOnly ? trimmed.replace(/\/+$/, "").trim() : trimmed
-  const candidates = dirsOnly ? options.filter((option) => option.value.endsWith("/")) : options
-
-  if (!effectiveQuery) {
-    return candidates.slice(0, MAX_EMPTY_RESULTS)
+  const confirmSelection = () => {
+    const current = searchState().options[selectedIndex()]
+    if (!current) return
+    props.onSelect(current.value)
   }
 
-  const tokens = effectiveQuery.split(/\s+/).filter(Boolean)
-  const scored: Array<{ option: DialogSelectOption<string>; score: number }> = []
-
-  for (const option of candidates) {
-    const score = scorePath(option.value, tokens, option.category === "Attached")
-    if (score >= 0) {
-      scored.push({ option, score })
+  const handleKeyDown = (event: KeyLikeEvent) => {
+    if (event.name === "up" || (event.ctrl && event.name === "p")) {
+      event.preventDefault?.()
+      moveSelection(-1, true)
+      return
+    }
+    if (event.name === "down" || (event.ctrl && event.name === "n")) {
+      event.preventDefault?.()
+      moveSelection(1, true)
+      return
+    }
+    if (event.name === "pageup") {
+      event.preventDefault?.()
+      moveSelection(-10, false)
+      return
+    }
+    if (event.name === "pagedown") {
+      event.preventDefault?.()
+      moveSelection(10, false)
+      return
+    }
+    if (event.name === "return" || event.name === "enter") {
+      event.preventDefault?.()
+      confirmSelection()
+      return
+    }
+    if (event.name === "escape") {
+      event.preventDefault?.()
+      props.onCancel()
+      return
+    }
+    if (event.ctrl && event.name === "d" && props.hasStaged) {
+      event.preventDefault?.()
+      props.onClearAttached()
     }
   }
 
-  scored.sort((a, b) => b.score - a.score || a.option.value.localeCompare(b.option.value))
-  return scored.slice(0, MAX_SEARCH_RESULTS).map((entry) => entry.option)
+  return (
+    <box
+      flexDirection="column"
+      width="100%"
+      paddingLeft={2}
+      paddingRight={2}
+      paddingTop={1}
+      paddingBottom={1}
+    >
+      <box
+        flexDirection="row"
+        justifyContent="space-between"
+        alignItems="center"
+        width="100%"
+        paddingBottom={1}
+      >
+        <text fg={context.theme.text.base} selectable={false} wrapMode="none">
+          Attach file or directory
+        </text>
+        <box
+          flexDirection="row"
+          alignItems="center"
+          paddingLeft={1}
+          paddingRight={1}
+          backgroundColor={checkboxHovered() ? hoverBg() : "transparent"}
+          onMouseOver={() => setCheckboxHovered(true)}
+          onMouseOut={() => setCheckboxHovered(false)}
+          onMouseUp={(event: MouseLikeEvent) => {
+            if (event.isDragging || (event.button !== undefined && event.button !== 0)) return
+            setCamelCase((prev) => !prev)
+            queueMicrotask(() => inputRef?.focus?.())
+          }}
+        >
+          <text
+            fg={camelCase() ? accentColor() : context.theme.text.muted}
+            selectable={false}
+            wrapMode="none"
+          >
+            {camelCase() ? "camelCaseCode [x]" : "camelCaseCode [ ]"}
+          </text>
+        </box>
+      </box>
+
+      <box paddingBottom={1} width="100%">
+        <input
+          ref={(el: FocusableRef) => {
+            inputRef = el
+          }}
+          focused
+          width="100%"
+          value={query()}
+          placeholder={
+            camelCase()
+              ? "Search camelCase (.kt/.java), e.g. abc..."
+              : "Search files and directories in repository..."
+          }
+          backgroundColor="transparent"
+          focusedBackgroundColor="transparent"
+          textColor={context.theme.text.base}
+          cursorColor={accentColor()}
+          onInput={(next: string) => setQuery(next)}
+          onSubmit={() => confirmSelection()}
+          onKeyDown={(event: KeyLikeEvent) => handleKeyDown(event)}
+        />
+      </box>
+
+      <scrollbox
+        ref={(el: ScrollableRef) => {
+          scrollRef = el
+        }}
+        width="100%"
+        height={listHeight()}
+        scrollbarOptions={{ visible: true }}
+      >
+        <For each={displayRows()}>
+          {(row) => {
+            if (row.kind === "spacer") {
+              return <box height={1} width="100%" />
+            }
+            if (row.kind === "category") {
+              return (
+                <box height={1} width="100%" paddingLeft={1}>
+                  <text fg={accentColor()} selectable={false} wrapMode="none">
+                    {row.label}
+                  </text>
+                </box>
+              )
+            }
+            if (row.kind === "empty") {
+              return (
+                <box height={1} width="100%" paddingLeft={1}>
+                  <text fg={context.theme.text.muted} selectable={false} wrapMode="none">
+                    {row.message}
+                  </text>
+                </box>
+              )
+            }
+
+            const isSelected = () => selectedIndex() === row.optionIndex
+            const isHovered = () => hoveredIndex() === row.optionIndex
+
+            return (
+              <box
+                flexDirection="row"
+                justifyContent="space-between"
+                alignItems="center"
+                width="100%"
+                height={1}
+                overflow="hidden"
+                paddingLeft={1}
+                paddingRight={1}
+                backgroundColor={
+                  isSelected() ? selectedBg() : isHovered() ? hoverBg() : "transparent"
+                }
+                onMouseOver={() => setHoveredIndex(row.optionIndex)}
+                onMouseOut={() => {
+                  if (hoveredIndex() === row.optionIndex) {
+                    setHoveredIndex(null)
+                  }
+                }}
+                onMouseUp={(event: MouseLikeEvent) => {
+                  if (event.isDragging || (event.button !== undefined && event.button !== 0)) return
+                  setSelectedIndex(row.optionIndex)
+                  props.onSelect(row.option.value)
+                }}
+              >
+                <box flexDirection="row" flexShrink={1} overflow="hidden" gap={1}>
+                  <text
+                    fg={isSelected() ? selectedFg() : context.theme.text.base}
+                    selectable={false}
+                    wrapMode="none"
+                  >
+                    {row.option.title}
+                  </text>
+                  <Show when={row.option.description}>
+                    <text
+                      fg={isSelected() ? selectedFg() : context.theme.text.muted}
+                      selectable={false}
+                      wrapMode="none"
+                      truncate
+                    >
+                      {row.option.description}
+                    </text>
+                  </Show>
+                </box>
+                <Show when={row.option.footer}>
+                  <text
+                    fg={isSelected() ? selectedFg() : accentColor()}
+                    selectable={false}
+                    wrapMode="none"
+                    flexShrink={0}
+                  >
+                    {row.option.footer}
+                  </text>
+                </Show>
+              </box>
+            )
+          }}
+        </For>
+      </scrollbox>
+
+      <box
+        flexDirection="row"
+        justifyContent="space-between"
+        alignItems="center"
+        width="100%"
+        paddingTop={1}
+      >
+        <text fg={context.theme.text.muted} selectable={false} wrapMode="none">
+          up/down navigate  enter select  esc close
+        </text>
+        <Show when={props.hasStaged}>
+          <box
+            paddingLeft={1}
+            paddingRight={1}
+            backgroundColor={clearHovered() ? hoverBg() : "transparent"}
+            onMouseOver={() => setClearHovered(true)}
+            onMouseOut={() => setClearHovered(false)}
+            onMouseUp={(event: MouseLikeEvent) => {
+              if (event.isDragging || (event.button !== undefined && event.button !== 0)) return
+              props.onClearAttached()
+            }}
+          >
+            <text fg={context.theme.text.muted} selectable={false} wrapMode="none">
+              ctrl+d Clear attached
+            </text>
+          </box>
+        </Show>
+      </box>
+    </box>
+  )
 }
 
 export default Plugin.define({
@@ -254,43 +562,51 @@ export default Plugin.define({
           }),
         )
 
-        const options = [...attachedOptions, ...otherOptions]
+        const selected = await new Promise<string | undefined>((resolve) => {
+          let settled = false
+          const finish = (value: string | undefined) => {
+            if (settled) return
+            settled = true
+            resolve(value)
+          }
 
-        const actions =
-          staged.length > 0
-            ? [
-                {
-                  bind: "ctrl+d",
-                  title: "Clear attached",
-                  side: "right" as const,
-                  selection: "none" as const,
-                  onTrigger: () => {
-                    void rpc
-                      .clearFiles({ scope }, { location })
-                      .then(() => {
-                        setScopeFiles(location.directory, scope, [])
-                        context.ui.dialog.clear()
-                        context.ui.toast.show({
-                          message: "Cleared attached files",
-                          variant: "info",
-                          duration: 2000,
-                        })
+          context.ui.dialog.show(
+            () => (
+              <FilePickerDialog
+                attachedOptions={attachedOptions}
+                otherOptions={otherOptions}
+                hasStaged={staged.length > 0}
+                onSelect={(value) => {
+                  finish(value)
+                  context.ui.dialog.clear()
+                }}
+                onCancel={() => {
+                  finish(undefined)
+                  context.ui.dialog.clear()
+                }}
+                onClearAttached={() => {
+                  void rpc
+                    .clearFiles({ scope }, { location })
+                    .then(() => {
+                      setScopeFiles(location.directory, scope, [])
+                      finish(undefined)
+                      context.ui.dialog.clear()
+                      context.ui.toast.show({
+                        message: "Cleared attached files",
+                        variant: "info",
+                        duration: 2000,
                       })
-                      .catch(() => {})
-                  },
-                },
-              ]
-            : undefined
-
-        const selectionPromise = context.ui.dialog.select<string>({
-          title: "Attach file or directory",
-          placeholder: "Search files and directories in repository...",
-          options,
-          search: searchFiles,
-          actions,
+                    })
+                    .catch(() => {})
+                }}
+              />
+            ),
+            () => {
+              finish(undefined)
+            },
+          )
+          context.ui.dialog.set({ size: layout.size })
         })
-        context.ui.dialog.set({ size: layout.size })
-        const selected = await selectionPromise
 
         if (!selected) return
 
